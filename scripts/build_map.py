@@ -198,7 +198,11 @@ def scan_project_dirs(roots):
 
 
 def rel_label(root):
-    rel = os.path.relpath(root, HOME).replace(os.sep, "/")
+    try:
+        rel = os.path.relpath(root, HOME).replace(os.sep, "/")
+    except ValueError:
+        # Windows 跨盘（如 C: 家目录 vs F:/D: 项目）relpath 会报错，退回绝对路径
+        rel = os.path.abspath(root).replace(os.sep, "/")
     parts = rel.split("/")
     while parts and parts[0] in ("Documents", "Desktop", "workbuddy"):
         parts.pop(0)
