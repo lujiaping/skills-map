@@ -22,6 +22,16 @@ python3 .../build_map.py --open                         # 生成后自动打开�
 
 只依赖 Python 3 标准库，**不需要 pip 安装任何东西**，Windows / macOS / Linux 都能跑。
 
+### 跨浏览器保留置顶（可选）
+
+浏览器 `localStorage` 按端口隔离，换端口或换浏览器会丢置顶。启动本地服务即可用一份 `pins.json` 统一保存：
+
+```bash
+python3 .../skills-map/scripts/map_server.py            # 默认 http://127.0.0.1:8765/技能地图.html
+```
+
+打开该地址后，置顶会写入 `skills-map/pins.json` 并自动作为下次生成时的默认置顶，换浏览器也不丢；离线打开 HTML 时退回浏览器本地存储，并可点页面底部「导出/导入置顶 pins.json」。
+
 ## 它会自动发现三类技能
 
 | 类型 | 位置 | 说明 |

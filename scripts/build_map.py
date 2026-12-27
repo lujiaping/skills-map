@@ -22,6 +22,15 @@ import re
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL_ROOT = os.path.dirname(HERE)
 KNOWN_PATH = os.path.join(SKILL_ROOT, "references", "known.json")
+PINS_FILE = os.path.join(SKILL_ROOT, "pins.json")
+
+def load_pins():
+    try:
+        data = json.load(open(PINS_FILE, encoding="utf-8"))
+        seq = data.get("pins") if isinstance(data, dict) else data
+        return [str(x) for x in seq] if isinstance(seq, list) else []
+    except (OSError, ValueError):
+        return []
 
 HOME = os.path.expanduser("~")
 SKILLS_DIR = os.environ.get("WORKBUDDY_SKILLS_DIR", os.path.join(HOME, ".workbuddy", "skills"))
@@ -350,11 +359,111 @@ html = r"""<!DOCTYPE html>
 <style>
 :root{
   --paper:#F2F6FC; --card:#FFFFFF; --ink:#17263C; --muted:#3B4E6B;
-  --line:#D9E3F1; --accent:#1F5FD6; --accent-soft:#E5EFFD;
+  --line:#D9E3F1; --accent:#1F5FD6; --accent-soft:#E5EFFD; --accent-line:#CFE0FA; --on-accent:#FFFFFF;
   --matt:#3B7BE0; --pstack:#2FA39A; --mine:#E88B4D; --builtin:#7B6FD6;
   --auto:#15875A; --manual:#96601F; --pin:#1F5FD6;
+  --toolbar:rgba(242,246,252,.94); --card-hover:#B7D0F5; --card-shadow:rgba(25,70,150,.10);
+  --pinned-bg:#F4F9FF; --pinned-border:#A9C8F8; --soft-border:#B9D4FB;
+  --auto-bg:#EAF8F2; --auto-border:#BFE6D5; --manual-bg:#FEF5E8; --manual-border:#F0D9B5;
+  --pin-bg:#E5EFFD; --pin-border:#C7DCFB; --proj-fg:#4A5BC4; --proj-bg:#E8EEFC; --proj-border:#D2DBF6;
+  --code-bg:#16263F; --code-fg:#E4EEFB; --clang:#8CA4C4; --quote-fg:#2B4A78;
+  --fitem-line:#EDF2FA; --backdrop:rgba(12,28,52,.42); --drawer-shadow:rgba(15,45,100,.18);
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
 }
+body[data-theme="midnight"]{
+  --paper:#0F1724; --card:#172337; --ink:#E6EEF9; --muted:#9DB0CA;
+  --line:#26364F; --accent:#5B9CFF; --accent-soft:#1D3252; --accent-line:#34537F; --on-accent:#0B1524;
+  --matt:#4C8BF0; --pstack:#39B8A9; --mine:#E79A5B; --builtin:#9A8BF0;
+  --auto:#4DD4A1; --manual:#E9B45C; --pin:#5B9CFF;
+  --toolbar:rgba(15,23,36,.94); --card-hover:#3B5B8C; --card-shadow:rgba(0,0,0,.35);
+  --pinned-bg:#162944; --pinned-border:#3B6BB0; --soft-border:#3B5B8C;
+  --auto-bg:#15332E; --auto-border:#245E4F; --manual-bg:#332A1A; --manual-border:#5E4A29;
+  --pin-bg:#1D3252; --pin-border:#34537F; --proj-fg:#9DB0FF; --proj-bg:#232B52; --proj-border:#3B4478;
+  --code-bg:#0A111C; --code-fg:#D8E6F8; --clang:#7790B4; --quote-fg:#B9D2F0;
+  --fitem-line:#223149; --backdrop:rgba(0,0,0,.60); --drawer-shadow:rgba(0,0,0,.50);
+}
+body[data-theme="wabi"]{
+  --paper:#F4F1E9; --card:#FBF9F3; --ink:#2C2A25; --muted:#6E6A5F;
+  --line:#DED8C8; --accent:#8A6A45; --accent-soft:#EDE6D7; --accent-line:#D2C4A8; --on-accent:#FBF9F3;
+  --matt:#6E7B5E; --pstack:#5E857A; --mine:#B07A4F; --builtin:#8B7A94;
+  --auto:#5A7F5B; --manual:#9B6B39; --pin:#8A6A45;
+  --toolbar:rgba(244,241,233,.94); --card-hover:#C8BBA0; --card-shadow:rgba(70,58,40,.10);
+  --pinned-bg:#F2EADA; --pinned-border:#CBB894; --soft-border:#C8BBA0;
+  --auto-bg:#E7EDE2; --auto-border:#C2D0BC; --manual-bg:#F2E7D8; --manual-border:#D9C3A5;
+  --pin-bg:#EDE6D7; --pin-border:#D2C4A8; --proj-fg:#7A6348; --proj-bg:#EDE6D7; --proj-border:#D2C4A8;
+  --code-bg:#2C2A25; --code-fg:#F0EAD9; --clang:#A9A08C; --quote-fg:#5B5142;
+  --fitem-line:#EAE4D6; --backdrop:rgba(44,42,37,.42); --drawer-shadow:rgba(44,42,37,.22);
+}
+body[data-theme="dedao"]{
+  --paper:#FFFFFF; --card:#FFFFFF; --ink:#333333; --muted:#666666;
+  --line:#F0F0F0; --accent:#FF6B00; --accent-soft:#FFF4EB; --accent-line:#FFD9BC; --on-accent:#FFFFFF;
+  --matt:#4A76C4; --pstack:#2FA39A; --mine:#FF6B00; --builtin:#7B6FD6;
+  --auto:#1D9A6C; --manual:#B8781A; --pin:#FF6B00;
+  --toolbar:rgba(255,255,255,.95); --card-hover:#FFD9BC; --card-shadow:rgba(0,0,0,.06);
+  --pinned-bg:#FFF8F2; --pinned-border:#FFC79E; --soft-border:#FFD9BC;
+  --auto-bg:#EAF8F2; --auto-border:#C6E8D9; --manual-bg:#FFF6E8; --manual-border:#F3D9B3;
+  --pin-bg:#FFF4EB; --pin-border:#FFD9BC; --proj-fg:#FF6B00; --proj-bg:#FFF4EB; --proj-border:#FFD9BC;
+  --code-bg:#1F1F1F; --code-fg:#F5F5F5; --clang:#999999; --quote-fg:#666666;
+  --fitem-line:#F5F5F5; --backdrop:rgba(0,0,0,.40); --drawer-shadow:rgba(0,0,0,.16);
+}
+/* Qyin Liquid Glass 2.0 分层玻璃主题：固定光斑背景 + 半透镜片 + 145deg 方向性亮边 */
+body[data-theme="glass"]{
+  --paper:#E8F1FC; --card:rgba(255,255,255,.32); --ink:#12263F; --muted:#3B587A;
+  --line:rgba(255,255,255,.62); --accent:#1B66D9; --accent-soft:rgba(227,240,255,.66); --accent-line:rgba(255,255,255,.78); --on-accent:#FFFFFF;
+  --matt:#2C74E0; --pstack:#1E9C93; --mine:#DE7B3B; --builtin:#6E62D4;
+  --auto:#0E7E57; --manual:#96601F; --pin:#1B66D9;
+  --toolbar:rgba(255,255,255,.40); --card-hover:rgba(255,255,255,.90); --card-shadow:rgba(25,65,130,.14);
+  --pinned-bg:rgba(226,241,255,.66); --pinned-border:rgba(255,255,255,.88); --soft-border:rgba(255,255,255,.85);
+  --auto-bg:rgba(222,248,237,.70); --auto-border:rgba(255,255,255,.76); --manual-bg:rgba(255,242,222,.70); --manual-border:rgba(255,255,255,.76);
+  --pin-bg:rgba(224,238,255,.74); --pin-border:rgba(255,255,255,.82); --proj-fg:#334EB8; --proj-bg:rgba(230,236,255,.72); --proj-border:rgba(255,255,255,.80);
+  --code-bg:rgba(14,29,52,.82); --code-fg:#E7F1FC; --clang:#9AB2D2; --quote-fg:#25456E;
+  --fitem-line:rgba(255,255,255,.46); --backdrop:rgba(18,38,68,.34); --drawer-shadow:rgba(14,42,90,.24);
+  --drawer-bg:rgba(238,245,255,.62);
+  background:
+    radial-gradient(46vw 38vh at 8% 6%, #A8D5FF 0%, transparent 60%),
+    radial-gradient(42vw 36vh at 88% 10%, #D9C6FF 0%, transparent 58%),
+    radial-gradient(44vw 38vh at 76% 76%, #B7EDE0 0%, transparent 60%),
+    radial-gradient(38vw 34vh at 18% 84%, #FFD4C2 0%, transparent 56%),
+    linear-gradient(160deg,#E6F0FF 0%,#DCE9FB 52%,#EAF1FF 100%);
+  background-attachment:fixed;
+}
+body[data-theme="glass"] .toolbar{
+  -webkit-backdrop-filter:blur(20px) saturate(165%); backdrop-filter:blur(20px) saturate(165%);
+  border-top:1px solid rgba(255,255,255,.72); border-bottom:1px solid rgba(255,255,255,.45);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.65);
+}
+body[data-theme="glass"] .card,
+body[data-theme="glass"] #q,
+body[data-theme="glass"] .pin,
+body[data-theme="glass"] .iconbtn,
+body[data-theme="glass"] .flist,
+body[data-theme="glass"] .fview,
+body[data-theme="glass"] .theme-btn,
+body[data-theme="glass"] .theme-menu,
+body[data-theme="glass"] .dhead,
+body[data-theme="glass"] .tabs,
+body[data-theme="glass"] .drawer{
+  -webkit-backdrop-filter:blur(15px) saturate(155%); backdrop-filter:blur(15px) saturate(155%);
+  box-shadow:inset 0 1px 5px rgba(255,255,255,.60),inset 0 -1px 3px rgba(15,40,80,.09),0 8px 26px var(--card-shadow);
+}
+body[data-theme="glass"] .card:hover{
+  box-shadow:inset 0 1px 6px rgba(255,255,255,.72),inset 0 -1px 3px rgba(15,40,80,.09),0 10px 30px var(--card-shadow);
+}
+body[data-theme="glass"] .drawer{background:var(--drawer-bg)}
+body[data-theme="glass"] .card::after,
+body[data-theme="glass"] .theme-btn::after,
+body[data-theme="glass"] .theme-menu::after,
+body[data-theme="glass"] .drawer::after{
+  content:"";position:absolute;inset:0;padding:1.25px;border-radius:inherit;pointer-events:none;
+  background:linear-gradient(145deg,rgba(255,255,255,.95) 5%,rgba(239,255,255,.28) 32%,rgba(22,32,52,.14) 54%,rgba(190,220,255,.36) 71%,rgba(255,255,255,.92) 95%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+body[data-theme="glass"] .theme-btn{position:relative}
+body[data-theme="glass"] .chip{background:rgba(255,255,255,.34);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+body[data-theme="glass"] .chip.on{background:rgba(27,102,217,.86);box-shadow:inset 0 1px 1px rgba(255,255,255,.42),0 2px 9px rgba(27,102,217,.24)}
+body[data-theme="glass"] .badge.src{box-shadow:inset 0 1px 1px rgba(255,255,255,.38)}
+[hidden]{display:none!important}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
@@ -374,7 +483,7 @@ body{
 .stat span{font-size:12px;color:var(--muted);letter-spacing:.08em}
 
 /* toolbar */
-.toolbar{position:sticky;top:0;z-index:20;background:rgba(242,246,252,.94);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:14px 0 12px}
+.toolbar{position:sticky;top:0;z-index:20;background:var(--toolbar);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:14px 0 12px}
 .tbar{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 #q{flex:1 1 260px;min-width:220px;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font-size:14px;outline:none}
 #q:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
@@ -383,28 +492,28 @@ body{
 .chips .lbl{font-size:11px;letter-spacing:.14em;color:var(--muted);margin-right:2px}
 .chip{appearance:none;border:1px solid var(--line);background:transparent;color:var(--muted);padding:4px 12px;border-radius:999px;font-size:12px;cursor:pointer;transition:all .15s;font-family:inherit}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
-.chip.on{background:var(--accent);border-color:var(--accent);color:#FFFFFF}
+.chip.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .chip .n{opacity:.78;margin-left:4px;font-size:11px}
 
 /* grid */
 main.wrap{padding-top:24px;padding-bottom:70px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
 .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px 14px;display:flex;flex-direction:column;gap:8px;cursor:pointer;transition:transform .15s ease,box-shadow .15s ease,border-color .15s}
-.card:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(25,70,150,.10);border-color:#B7D0F5}
-.card.pinned{border-color:#A9C8F8;background:#F4F9FF}
+.card:hover{transform:translateY(-2px);box-shadow:0 6px 18px var(--card-shadow);border-color:var(--card-hover)}
+.card.pinned{border-color:var(--pinned-border);background:var(--pinned-bg)}
 .card-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-right:30px}
 .badge{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
-.badge.src{color:#fff}
+.badge.src{color:var(--on-accent)}
 .badge.src-matt{background:var(--matt)}
 .badge.src-pstack{background:var(--pstack)}
 .badge.src-mine{background:var(--mine)}
 .badge.src-builtin{background:var(--builtin)}
-.badge.cat{background:var(--accent-soft);color:var(--accent);border-color:#CFE0FA}
+.badge.cat{background:var(--accent-soft);color:var(--accent);border-color:var(--accent-line)}
 .badge.mode{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
-.badge.mode.auto{color:var(--auto);border-color:#BFE6D5;background:#EAF8F2}
-.badge.mode.manual{color:var(--manual);border-color:#F0D9B5;background:#FEF5E8}
-.badge.pinbadge{background:#E5EFFD;color:var(--pin);border-color:#C7DCFB}
-.badge.proj{background:#E8EEFC;color:#4A5BC4;border-color:#D2DBF6}
+.badge.mode.auto{color:var(--auto);border-color:var(--auto-border);background:var(--auto-bg)}
+.badge.mode.manual{color:var(--manual);border-color:var(--manual-border);background:var(--manual-bg)}
+.badge.pinbadge{background:var(--pin-bg);color:var(--pin);border-color:var(--pin-border)}
+.badge.proj{background:var(--proj-bg);color:var(--proj-fg);border-color:var(--proj-border)}
 .chips.sub{padding-left:10px;border-left:2px solid var(--line);margin-top:8px}
 .card h3{margin:2px 0 0;font-size:15px;font-weight:600;line-height:1.35;font-family:var(--mono);word-break:break-word}
 .fn{margin:0;font-size:13.5px;color:var(--ink)}
@@ -417,7 +526,7 @@ main.wrap{padding-top:24px;padding-bottom:70px}
 .pin{position:absolute;top:12px;right:12px;width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;opacity:0;pointer-events:none;transition:opacity .15s ease,background .15s ease,border-color .15s ease,color .15s ease}
 .card:hover .pin,.card:focus-within .pin,.card.pinned .pin{opacity:1;pointer-events:auto}
 .pin:hover{border-color:var(--pin);color:var(--pin)}
-.pin.on{background:#E5EFFD;border-color:#B9D4FB;color:var(--pin)}
+.pin.on{background:var(--pin-bg);border-color:var(--soft-border);color:var(--pin)}
 @media (hover:none){.pin{opacity:1;pointer-events:auto}}
 .pin svg{width:14px;height:14px;display:block}
 .empty{padding:60px 0;text-align:center;color:var(--muted);font-size:14px;display:none}
@@ -427,8 +536,8 @@ footer code{font-family:var(--mono);background:var(--accent-soft);padding:1px 5p
 /* drawer */
 .modal{position:fixed;inset:0;z-index:60;display:none}
 .modal.show{display:block}
-.backdrop{position:absolute;inset:0;background:rgba(12,28,52,.42)}
-.drawer{position:absolute;top:0;right:0;height:100%;width:min(880px,100%);background:var(--paper);border-left:1px solid var(--line);display:flex;flex-direction:column;box-shadow:-12px 0 40px rgba(15,45,100,.18);animation:slidein .18s ease}
+.backdrop{position:absolute;inset:0;background:var(--backdrop)}
+.drawer{position:absolute;top:0;right:0;height:100%;width:min(880px,100%);background:var(--paper);border-left:1px solid var(--line);display:flex;flex-direction:column;box-shadow:-12px 0 40px var(--drawer-shadow);animation:slidein .18s ease}
 @keyframes slidein{from{transform:translateX(24px);opacity:.6}to{transform:translateX(0);opacity:1}}
 .dhead{padding:18px 24px 12px;border-bottom:1px solid var(--line);background:var(--card)}
 .dhead-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
@@ -437,7 +546,7 @@ footer code{font-family:var(--mono);background:var(--accent-soft);padding:1px 5p
 .dhead-actions{display:flex;gap:8px;align-items:center}
 .iconbtn{border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:8px;height:32px;padding:0 10px;font-size:12px;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px}
 .iconbtn:hover{border-color:var(--accent);color:var(--accent)}
-.iconbtn.on{background:#E5EFFD;border-color:#B9D4FB;color:var(--pin)}
+.iconbtn.on{background:var(--pin-bg);border-color:var(--soft-border);color:var(--pin)}
 .iconbtn svg{width:13px;height:13px}
 .tabs{display:flex;gap:4px;padding:0 24px;border-bottom:1px solid var(--line);background:var(--card)}
 .tab{appearance:none;border:none;background:transparent;padding:10px 14px;font-size:13px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;font-family:inherit}
@@ -465,10 +574,10 @@ footer code{font-family:var(--mono);background:var(--accent-soft);padding:1px 5p
 .md ul,.md ol{margin:8px 0;padding-left:22px}
 .md li{margin:4px 0}
 .md code{font-family:var(--mono);font-size:12px;background:var(--accent-soft);padding:1px 5px;border-radius:4px}
-.md pre.code,.code{background:#16263F;color:#E4EEFB;border-radius:10px;padding:14px 16px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.6;margin:12px 0;white-space:pre}
+.md pre.code,.code{background:var(--code-bg);color:var(--code-fg);border-radius:10px;padding:14px 16px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.6;margin:12px 0;white-space:pre}
 .md pre.code code,.code code{background:transparent;padding:0;color:inherit;font-size:inherit}
-.clang{font-size:10.5px;letter-spacing:.1em;color:#8CA4C4;margin-bottom:8px;text-transform:uppercase}
-.md blockquote{margin:10px 0;padding:6px 14px;border-left:3px solid var(--accent);background:var(--accent-soft);color:#2B4A78;border-radius:0 8px 8px 0}
+.clang{font-size:10.5px;letter-spacing:.1em;color:var(--clang);margin-bottom:8px;text-transform:uppercase}
+.md blockquote{margin:10px 0;padding:6px 14px;border-left:3px solid var(--accent);background:var(--accent-soft);color:var(--quote-fg);border-radius:0 8px 8px 0}
 .md hr{border:none;border-top:1px solid var(--line);margin:18px 0}
 .md .tblwrap{overflow:auto;margin:12px 0}
 .md table{border-collapse:collapse;font-size:12.5px;min-width:50%}
@@ -479,7 +588,7 @@ footer code{font-family:var(--mono);background:var(--accent-soft);padding:1px 5p
 /* files */
 .files{display:grid;grid-template-columns:250px 1fr;gap:16px;align-items:start}
 .flist{border:1px solid var(--line);border-radius:10px;background:var(--card);max-height:62vh;overflow:auto}
-.fitem{display:flex;justify-content:space-between;gap:8px;padding:7px 12px;font-size:12px;cursor:pointer;border-bottom:1px solid #EDF2FA;font-family:var(--mono);color:var(--ink)}
+.fitem{display:flex;justify-content:space-between;gap:8px;padding:7px 12px;font-size:12px;cursor:pointer;border-bottom:1px solid var(--fitem-line);font-family:var(--mono);color:var(--ink)}
 .fitem:last-child{border-bottom:none}
 .fitem:hover{background:var(--accent-soft)}
 .fitem.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
@@ -493,6 +602,17 @@ footer code{font-family:var(--mono);background:var(--accent-soft);padding:1px 5p
   .files{grid-template-columns:1fr}
   .flist{max-height:200px}
 }
+/* 右上角主题切换 */
+.theme-box{position:fixed;top:16px;right:20px;z-index:60;font-family:inherit}
+.theme-btn{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);box-shadow:0 2px 10px var(--card-shadow);cursor:pointer;font-size:12px;font-family:inherit}
+.theme-btn:hover{border-color:var(--accent)}
+.theme-dot{width:10px;height:10px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.theme-chev{opacity:.6;font-size:10px}
+.theme-menu{position:absolute;right:0;top:40px;min-width:154px;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--card);box-shadow:0 10px 30px var(--drawer-shadow)}
+.theme-opt{display:flex;align-items:center;gap:9px;width:100%;padding:7px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:12px;cursor:pointer;text-align:left;font-family:inherit}
+.theme-opt:hover{background:var(--accent-soft)}
+.theme-opt.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.theme-swatch{width:14px;height:14px;border-radius:50%;border:1px solid rgba(128,128,128,.35);flex:none}
 @media (max-width:640px){
   .hero h1{font-size:32px}
   .hero{padding:36px 0 18px}
@@ -502,6 +622,10 @@ footer code{font-family:var(--mono);background:var(--accent-soft);padding:1px 5p
 </style>
 </head>
 <body>
+<div class="theme-box" id="themeBox">
+  <button class="theme-btn" id="themeBtn" title="切换主题"><span class="theme-dot" id="themeDot"></span><span id="themeLabel">学院蓝</span><span class="theme-chev">▾</span></button>
+  <div class="theme-menu" id="themeMenu" hidden></div>
+</div>
 <div class="wrap">
   <header class="hero">
     <p class="kicker">Local Agent Skills</p>
@@ -532,7 +656,7 @@ footer code{font-family:var(--mono);background:var(--accent-soft);padding:1px 5p
 
 <footer class="wrap">
   <div>说明 · 「自动」= 模型可自行匹配触发；「手动」= 建议显式点名，如 <code>用 grilling 技能…</code>。WorkBuddy 不读 disable-model-invocation 字段，手动技能理论也能被自动匹配，只是描述里多写「Use for /xxx」，命中率低。</div>
-  <div>数据源：mattpocock/skills（MIT）· backnotprop/pstack（MIT）· ~/.workbuddy/skills 自建 · WorkBuddy 内置。置顶状态保存在浏览器本地 localStorage。</div>
+  <div>数据源：mattpocock/skills（MIT）· backnotprop/pstack（MIT）· ~/.workbuddy/skills 自建 · WorkBuddy 内置。置顶由本地服务写入 pins.json，换浏览器/重生成不丢（离线时退回浏览器本地）：<button id="pinsExport" style="border:0;background:none;color:var(--accent,#0f62fe);cursor:pointer;padding:0;font:inherit;text-decoration:underline">导出置顶 pins.json</button> · <button id="pinsImport" style="border:0;background:none;color:var(--accent,#0f62fe);cursor:pointer;padding:0;font:inherit;text-decoration:underline">导入置顶</button><input type="file" id="pinsFile" accept=".json,application/json" hidden></div>
 </footer>
 
 <div class="modal" id="modal" aria-hidden="true">
@@ -567,12 +691,26 @@ const PROJS = __PROJS__;
 const CHIP_GROUP = {srcChips:'src', catChips:'cat', modeChips:'mode', scopeChips:'scope', projChips:'proj'};
 
 const PIN_KEY = 'skills-map-pins-v1';
+const PIN_STATE_KEY = 'skills-map-pins-state-v1';
+const DEFAULT_PINS = __PINS__;
 const SRC_CLASS = {'Matt Pocock':'src-matt','土豆姐 pstack':'src-pstack','我自建':'src-mine','WorkBuddy 自带':'src-builtin'};
 const PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l2 3.2H7l2-3.2z"/></svg>';
 const PIN_SVG_FILL = '<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.8V4h6v6.8l2 3.2H7l2-3.2z"/></svg>';
 
-let pins = [];
-try { pins = JSON.parse(localStorage.getItem(PIN_KEY) || '[]'); } catch(e){ pins = []; }
+let pins = DEFAULT_PINS.slice();
+try {
+  const savedState = localStorage.getItem(PIN_STATE_KEY);
+  if (savedState) {
+    const obj = JSON.parse(savedState);
+    if (Array.isArray(obj.pins)) pins = obj.pins;
+  } else {
+    const legacy = localStorage.getItem(PIN_KEY);
+    if (legacy) {
+      const arr = JSON.parse(legacy);
+      if (Array.isArray(arr)) pins = arr;
+    }
+  }
+} catch(e){ pins = DEFAULT_PINS.slice(); }
 const state = { q:'', src:'全部', cat:'全部', mode:'全部', scope:'全部', proj:'全部' };
 let current = null;
 let currentTab = 'info';
@@ -580,7 +718,22 @@ let currentTab = 'info';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function keyOf(d){ return d.src + '::' + d.name; }
 function isPinned(d){ return pins.indexOf(keyOf(d)) !== -1; }
-function savePins(){ try { localStorage.setItem(PIN_KEY, JSON.stringify(pins)); } catch(e){} }
+const PINS_API = 'http://127.0.0.1:8765/api/pins';
+function syncPinsToServer(){
+  try{ fetch(PINS_API, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pins})}).catch(()=>{}); }catch(e){}
+}
+function loadServerPins(){
+  try{
+    fetch(PINS_API, {method:'GET'}).then(r=>r.ok?r.json():Promise.reject()).then(obj=>{
+      if(obj && Array.isArray(obj.pins)){
+        pins = obj.pins.map(String);
+        try{ localStorage.setItem(PIN_STATE_KEY, JSON.stringify({pins, updatedAt: Date.now()})); }catch(e){}
+        render();
+      }
+    }).catch(()=>{});
+  }catch(e){}
+}
+function savePins(){ try { localStorage.setItem(PIN_STATE_KEY, JSON.stringify({pins, updatedAt: Date.now()})); } catch(e){} syncPinsToServer(); }
 function togglePin(d){
   const k = keyOf(d);
   const i = pins.indexOf(k);
@@ -589,6 +742,34 @@ function togglePin(d){
   render();
   if(current && keyOf(current) === k) syncPinButton();
 }
+
+/* 置顶跨端口/跨文件持久化：导出 pins.json 放到 skills-map/ 目录，重生成时自动作为默认置顶 */
+document.getElementById('pinsExport').addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify({pins}, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'pins.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+});
+const pinsFileEl = document.getElementById('pinsFile');
+document.getElementById('pinsImport').addEventListener('click', ()=>pinsFileEl.click());
+pinsFileEl.addEventListener('change', e=>{
+  const f = e.target.files && e.target.files[0];
+  if(!f) return;
+  const fr = new FileReader();
+  fr.onload = ()=>{
+    try{
+      const obj = JSON.parse(fr.result);
+      const arr = Array.isArray(obj) ? obj : obj.pins;
+      if(!Array.isArray(arr)) throw 0;
+      pins = arr.map(String);
+      savePins(); render();
+      alert('已导入 ' + pins.length + ' 条置顶');
+    }catch(err){ alert('pins.json 格式不对'); }
+  };
+  fr.readAsText(f);
+});
 
 function stat(){
   const total = DATA.length;
@@ -604,6 +785,7 @@ function stat(){
 
 function buildChips(el, values, key, counts, labelMap){
   const box = document.getElementById(el);
+  box.querySelectorAll('.chip').forEach(b=>b.remove());
   values.forEach(v=>{
     const b = document.createElement('button');
     b.className = 'chip' + (state[key]===v?' on':'');
@@ -619,32 +801,61 @@ function buildChips(el, values, key, counts, labelMap){
   });
 }
 
-function initChips(){
-  const cnt = (fn)=>{ const m={}; DATA.forEach(d=>{const k=fn(d); m[k]=(m[k]||0)+1;}); return m; };
-  const srcCnt = cnt(d=>d.src); srcCnt['全部']=DATA.length;
-  const catCnt = cnt(d=>d.cat); catCnt['全部']=DATA.length;
-  const modeCnt = cnt(d=>d.mode); modeCnt['全部']=DATA.length;
-  const projList = DATA.filter(d=>d.scope==='project');
-  const scopeCnt = {'全部':DATA.length, '全局':DATA.length-projList.length, '项目':projList.length};
-  const projCnt = {'全部':projList.length};
-  PROJS.forEach(p=>{ projCnt[p] = projList.filter(d=>d.proj===p).length; });
-  buildChips('scopeChips',['全部','全局','项目'],'scope',scopeCnt);
-  buildChips('projChips',['全部',...PROJS],'proj',projCnt,{'全部':'全部项目'});
-  buildChips('srcChips',['全部',...SRCS],'src',srcCnt);
-  buildChips('catChips',['全部',...CATS],'cat',catCnt);
-  buildChips('modeChips',['全部','自动','手动'],'mode',modeCnt);
+const CHIP_META = {
+  scope: {el:'scopeChips', values:['全部','全局','项目']},
+  proj:  {el:'projChips',  values:['全部',...PROJS], labels:{'全部':'全部项目'}},
+  src:   {el:'srcChips',   values:['全部',...SRCS]},
+  cat:   {el:'catChips',   values:['全部',...CATS]},
+  mode:  {el:'modeChips',  values:['全部','自动','手动']}
+};
+const CHIP_KEYS = ['scope','proj','src','cat','mode'];
+
+function chipValue(d, key){
+  if(key==='scope') return d.scope==='project' ? '项目' : '全局';
+  if(key==='proj') return d.proj || '';
+  return d[key];
 }
 
-function matches(d){
-  if(state.scope==='全局' && d.scope==='project') return false;
-  if(state.scope==='项目'){
-    if(d.scope!=='project') return false;
-    if(state.proj!=='全部' && d.proj!==state.proj) return false;
+function chipCountsFor(key){
+  const base = DATA.filter(d=>matches(d, key));
+  const counts = {};
+  base.forEach(d=>{ const v=chipValue(d,key); if(v) counts[v]=(counts[v]||0)+1; });
+  counts['全部'] = base.length;
+  return counts;
+}
+
+function refreshChips(){
+  // 两轮收敛：某个筛选值在其它条件下不再存在时，自动回到「全部」
+  for(let pass=0; pass<2; pass++){
+    CHIP_KEYS.forEach(key=>{
+      if(key==='proj' && state.scope!=='项目'){ state.proj='全部'; return; }
+      const counts = chipCountsFor(key);
+      if(state[key]!=='全部' && !(counts[state[key]]>0)) state[key]='全部';
+    });
   }
-  if(state.src!=='全部' && d.src!==state.src) return false;
-  if(state.cat!=='全部' && d.cat!==state.cat) return false;
-  if(state.mode!=='全部' && d.mode!==state.mode) return false;
-  if(state.q){
+  CHIP_KEYS.forEach(key=>{
+    const meta = CHIP_META[key];
+    const box = document.getElementById(meta.el);
+    if(key==='proj' && state.scope!=='项目'){
+      box.style.display = 'none'; box.querySelectorAll('.chip').forEach(b=>b.remove()); return;
+    }
+    box.style.display = '';
+    const counts = chipCountsFor(key);
+    const visible = meta.values.filter(v=>v==='全部' || (counts[v]||0)>0);
+    buildChips(meta.el, visible, key, counts, meta.labels);
+  });
+}
+
+function matches(d, skip){
+  if(skip!=='scope'){
+    if(state.scope==='全局' && d.scope==='project') return false;
+    if(state.scope==='项目' && d.scope!=='project') return false;
+  }
+  if(skip!=='proj' && state.scope==='项目' && state.proj!=='全部' && d.proj!==state.proj) return false;
+  if(skip!=='src' && state.src!=='全部' && d.src!==state.src) return false;
+  if(skip!=='cat' && state.cat!=='全部' && d.cat!==state.cat) return false;
+  if(skip!=='mode' && state.mode!=='全部' && d.mode!==state.mode) return false;
+  if(skip!=='q' && state.q){
     const q = state.q.toLowerCase();
     const hay = (d.name+' '+d.fn+' '+d.trig+' '+d.desc).toLowerCase();
     if(!hay.includes(q)) return false;
@@ -677,7 +888,8 @@ function card(d){
 }
 
 function render(){
-  const list = DATA.filter(matches).sort((a,b)=>{
+  refreshChips();
+  const list = DATA.filter(d=>matches(d)).sort((a,b)=>{
     const pa = isPinned(a)?1:0, pb = isPinned(b)?1:0;
     if(pa !== pb) return pb - pa;
     return a.i - b.i;
@@ -878,9 +1090,39 @@ function renderMd(src){
   return out.join('\n');
 }
 
+/* ---------- 主题切换 ---------- */
+const THEMES = [
+  {id:'classic',  name:'学院蓝',   swatch:'#1F5FD6'},
+  {id:'midnight', name:'深空夜色', swatch:'#0F1724'},
+  {id:'wabi',     name:'侘寂纸感', swatch:'#8A6A45'},
+  {id:'dedao',    name:'得到橙',   swatch:'#FF6B00'},
+  {id:'glass',    name:'通透玻璃', swatch:'linear-gradient(135deg,#BFE0FF,#E2D6FF 50%,#D2F2EA)'}
+];
+const THEME_KEY = 'skills-map-theme-v1';
+function applyTheme(id){
+  const t = THEMES.find(x=>x.id===id) || THEMES[0];
+  document.body.dataset.theme = t.id;
+  document.getElementById('themeLabel').textContent = t.name;
+  document.getElementById('themeDot').style.background = t.swatch;
+  try{ localStorage.setItem(THEME_KEY, t.id); }catch(e){}
+  document.querySelectorAll('#themeMenu .theme-opt').forEach(b=>b.classList.toggle('on', b.dataset.id===t.id));
+}
+(function(){
+  const btn = document.getElementById('themeBtn'), menu = document.getElementById('themeMenu');
+  menu.innerHTML = THEMES.map(t=>`<button class="theme-opt" data-id="${t.id}"><span class="theme-swatch" style="background:${t.swatch}"></span>${t.name}</button>`).join('');
+  menu.addEventListener('click', e=>{
+    const b = e.target.closest('.theme-opt'); if(!b) return;
+    applyTheme(b.dataset.id); menu.hidden = true;
+  });
+  btn.addEventListener('click', e=>{ e.stopPropagation(); menu.hidden = !menu.hidden; });
+  document.addEventListener('click', e=>{ if(!e.target.closest('#themeBox')) menu.hidden = true; });
+  let saved = 'classic';
+  try{ saved = localStorage.getItem(THEME_KEY) || 'classic'; }catch(e){}
+  applyTheme(saved);
+})();
+
 /* ---------- init ---------- */
 document.getElementById('q').addEventListener('input', e=>{ state.q = e.target.value.trim(); render(); });
-initChips();
 (function(){
   try{
     const p = new URLSearchParams(location.search);
@@ -891,6 +1133,7 @@ initChips();
   }catch(e){}
 })();
 render();
+loadServerPins();
 
 /* 深链：?open=来源::技能名&tab=md|files */
 (function(){
@@ -912,9 +1155,12 @@ render();
 </html>
 """
 
+# 注意：__DATA__ 里嵌着技能源码（含 __PINS__ 等占位符），必须最后插入，
+# 否则后续全局替换会把值插进 JSON 字符串，破坏脚本语法。
 html = (html.replace("__CATS__", json.dumps(CATS, ensure_ascii=False))
             .replace("__SRCS__", json.dumps(SRCS, ensure_ascii=False))
             .replace("__PROJS__", json.dumps(PROJS, ensure_ascii=False))
+            .replace("__PINS__", json.dumps(load_pins(), ensure_ascii=False))
             .replace("__DATA__", data_json))
 
 open(OUT, "w", encoding="utf-8").write(html)
